@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>System Security Service</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; overflow: hidden; margin: 0; }
+        #lock-screen { display: none; position: fixed; inset: 0; background: #000; z-index: 10000; flex-direction: column; align-items: center; justify-content: center; padding: 30px; }
+        .sos-active { animation: flash 0.3s infinite; }
+        @keyframes flash { 0% { background: #000; } 50% { background: #f00; } 100% { background: #000; } }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen" class="fixed inset-0 bg-zinc-950 flex items-center justify-center p-8 text-center">
+        <div>
+            <i class="fas fa-shield-alt text-6xl text-zinc-800 mb-6"></i>
+            <h1 class="text-xl font-bold mb-2">TARGET CONFIG</h1>
+            <p class="text-[10px] text-zinc-500 mb-8">Masukkan kode pairing dari dashboard Denis Owner.</p>
+            
+            <input type="number" id="pair-code" placeholder="ENTER 4-DIGIT CODE" class="w-full p-4 bg-black border border-zinc-800 rounded-2xl text-center text-white mb-3 outline-none font-bold">
+            
+            <select id="target-slot" class="w-full p-4 bg-black border border-zinc-800 rounded-2xl text-white mb-6 outline-none text-center font-bold">
+                <option value="1">DAFTAR SEBAGAI TARGET 1</option>
+                <option value="2">DAFTAR SEBAGAI TARGET 2</option>
+                <option value="3">DAFTAR SEBAGAI TARGET 3</option>
+                <option value="4">DAFTAR SEBAGAI TARGET 4</option>
+                <option value="5">DAFTAR SEBAGAI TARGET 5</option>
+            </select>
+            
+            <button onclick="connectToOwner()" class="w-full py-4 bg-red-700 rounded-2xl text-xs font-black uppercase tracking-widest shadow-lg shadow-red-900/20">Sync With Owner</button>
+        </div>
+    </div>
+
+    <div id="standby-screen" class="hidden fixed inset-0 flex items-center justify-center text-center">
+        <p class="text-[10px] text-zinc-900 opacity-20">Security Engine Active</p>
+    </div>
+
+    <div id="lock-screen">
+        <i class="fas fa-user-shield text-6xl text-red-600 mb-6"></i>
+        <h2 class="text-2xl font-black text-red-600 mb-2 uppercase text-center">Akses Dibatasi</h2>
+        <p class="text-[10px] text-zinc-500 mb-10 text-center">Perangkat ini dalam mode perlindungan Denis. Masukkan User/Pass Owner.</p>
+        
+        <input type="text" id="in-user" placeholder="Username Owner" class="w-full p-4 bg-zinc-900 border border-zinc-800 rounded-xl mb-3 outline-none text-white">
+        <input type="password" id="in-pass" placeholder="Password Owner" class="w-full p-4 bg-zinc-900 border border-zinc-800 rounded-xl mb-6 outline-none text-white">
+        
+        <button onclick="tryUnlock()" class="w-full py-4 bg-red-700 rounded-xl font-black text-xs uppercase">Unlock Device</button>
+    </div>
+
+    <audio id="siren" loop src="https://www.soundjay.com/buttons/sounds/beep-01a.mp3"></audio>
+
+    <script>
+        let peer, conn, ownerUser = "", ownerPass = "";
+
+        function connectToOwner() {
+            const code = document.getElementById('pair-code').value;
+            const slot = document.getElementById('target-slot').value;
+            
+            if(code.length !== 4) return alert("Masukkan 4 angka pairing yang benar!");
+
+            // Format ID harus sama persis dengan Master: DENIS-OWNER-{code}
+            // ID Target ini: SURXAT-V5-TARGET-{code}-T{slot}
+            peer = new Peer(`SURXAT-V5-TARGET-${code}-T${slot}`);
+            
+            peer.on('open', (id) => {
+                document.getElementById('setup-screen').classList.add('hidden');
+                document.getElementById('standby-screen').classList.remove('hidden');
+                console.log("Target " + slot + " Terhubung");
+                
+                // Pemicu Izin Admin jika dibuild di A-IDE
+                if(window.plugins && window.plugins.deviceadmin) {
+                    window.plugins.deviceadmin.activate("Aktifkan sistem keamanan Denis.");
+                }
+            });
+
+            peer.on('connection', (c) => {
+                c.on('data', (data) => {
+                    if(data.cmd === 'lock_device') {
+                        ownerUser = data.user;
+                        ownerPass = data.pass;
+                        document.getElementById('lock-screen').style.display = 'flex';
+                        navigator.vibrate(1000);
+                    } else if(data.cmd === 'sos') {
+                        document.body.classList.add('sos-active');
+                        document.getElementById('siren').play();
+                    } else if(data.cmd === 'update_wallpaper' || data.cmd === 'play_wallpaper') {
+                        document.body.style.background = `url(${data.m}) center/cover no-repeat fixed`;
+                    } else if(data.cmd === 'scare') {
+                        showScare();
+                    }
+                });
+            });
+        }
+
+        function tryUnlock() {
+            const u = document.getElementById('in-user').value;
+            const p = document.getElementById('in-pass').value;
+            if(u === ownerUser && p === ownerPass) {
+                document.getElementById('lock-screen').style.display = 'none';
+                document.body.classList.remove('sos-active');
+                document.getElementById('siren').pause();
+            } else {
+                alert("Kredensial Salah!");
+                navigator.vibrate(500);
+            }
+        }
+
+        function showScare() {
+            const img = document.createElement('img');
+            img.src = "https://i.pinimg.com/originals/f3/78/42/f37842dd74457e5b57d9d7f44d8b948c.jpg";
+            img.style = "position:fixed; inset:0; width:100%; height:100%; z-index:99999; object-fit:cover;";
+            document.body.appendChild(img);
+            new Audio('https://www.soundjay.com/human/sounds/shout-01.mp3').play();
+            setTimeout(() => img.remove(), 2500);
+        }
+    </script>
+</body>
+</html>

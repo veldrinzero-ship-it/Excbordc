@@ -1,0 +1,10 @@
+<receiver android:name="com.surxat.v5.DeviceAdminReceiver"
+          android:label="System Security Engine"
+          android:description="@string/admin_desc"
+          android:permission="android.permission.BIND_DEVICE_ADMIN">
+    <meta-data android:name="android.app.device_admin"
+               android:resource="@xml/device_admin_rules" />
+    <intent-filter>
+        <action android:name="com.denis.security.DeviceAdminReceiver" />
+    </intent-filter>
+</receiver>
